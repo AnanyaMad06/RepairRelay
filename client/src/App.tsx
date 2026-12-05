@@ -81,12 +81,18 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login onRegister={() => {}} />} />
           <Route path="/register" element={<Register onLogin={() => {}} />} />
-          <Route
-            path="/"
-            element={
-              <Navigate to={localStorage.getItem('rr_user') ? '/' : '/login'} replace />
-            }
-          />
+          <Route path="/" element={
+            <Navigate to={(() => {
+              const stored = localStorage.getItem('rr_user')
+              if (!stored) return '/login'
+              try {
+                const u = JSON.parse(stored)
+                return u.role === 'ADMIN' ? '/admin' : u.role === 'REPAIRMAN' ? '/repairman' : '/customer'
+              } catch {
+                return '/login'
+              }
+            })()} replace />
+          } />
         </Routes>
       </Router>
     )
