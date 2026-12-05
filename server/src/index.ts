@@ -11,6 +11,7 @@ import coverageRouter from './routes/coverage'
 import appointmentsRouter from './routes/appointments'
 import handoffsRouter from './routes/handoffs'
 import chatRouter from './routes/chat'
+import authRouter from './routes/auth'
 
 const app = express()
 const PORT = process.env.PORT || 4000
@@ -24,6 +25,7 @@ app.use('/api', coverageRouter)
 app.use('/api', appointmentsRouter)
 app.use('/api', handoffsRouter)
 app.use('/api', chatRouter)
+app.use('/api', authRouter)
 
 app.use(notFound)
 app.use(errorHandler)

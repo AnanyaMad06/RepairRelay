@@ -26,6 +26,8 @@ model ServiceArea {
 model Appointment {
   id          String   @id
   reference   String   @unique
+  customerId  String?
+  customer    User?    @relation(fields: [customerId], references: [id])
   customerName String
   customerPhone String
   customerEmail String?
@@ -41,6 +43,7 @@ model Appointment {
   status      String   @default("confirmed") // confirmed | cancelled | rescheduled
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  serviceRequest ServiceRequest? @relation("ServiceRequestAppointment")
 }
 
 model Handoff {
@@ -50,5 +53,102 @@ model Handoff {
   email     String?
   reason    String
   status    String   @default("open") // open | closed
+  createdAt DateTime @default(now())
+}
+
+model User {
+  id            String   @id
+  email         String   @unique
+  passwordHash  String
+  name          String
+  phone         String?
+  role          String   @default("CUSTOMER") // CUSTOMER | REPAIRMAN | ADMIN
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  customer      CustomerProfile?
+  repairman     RepairmanProfile?
+  appointments  Appointment[]
+  serviceRequests ServiceRequest[]
+  notifications Notification[]
+}
+
+model CustomerProfile {
+  id        String   @id
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id])
+  address   String?
+  postalCode String?
+  createdAt DateTime @default(now())
+}
+
+model RepairmanProfile {
+  id          String       @id
+  userId      String       @unique
+  user        User         @relation(fields: [userId], references: [id])
+  specialties String       // comma-separated specialties
+  localities  String       // comma-separated postal codes served
+  availability String      // JSON-encoded availability windows or simple string
+  hourlyRate  Float?
+  experienceYears Int?
+  bio         String?
+  isApproved  Boolean      @default(false)
+  isActive    Boolean      @default(true)
+  rating      Float      @default(0)
+  totalJobs   Int          @default(0)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  assignments RepairmanAssignment[]
+  serviceRequestsAssigned ServiceRequest[] @relation("AssignedRepairman")
+}
+
+model RepairmanAssignment {
+  id              String       @id
+  repairmanId     String
+  repairman       RepairmanProfile @relation(fields: [repairmanId], references: [id])
+  serviceRequestId String      @unique
+  serviceRequest  ServiceRequest @relation(fields: [serviceRequestId], references: [id])
+  status          String       @default("pending") // pending | accepted | rejected | completed | cancelled
+  offeredAt       DateTime     @default(now())
+  respondedAt     DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model ServiceRequest {
+  id          String       @id
+  reference   String       @unique
+  customerId  String
+  customer    User         @relation(fields: [customerId], references: [id])
+  applianceType String
+  applianceBrand String?
+  symptoms    String
+  specialty   String       // derived required specialty
+  postalCode  String
+  address     String
+  status      String       @default("OPEN") // OPEN | ASSIGNED | ACCEPTED | IN_PROGRESS | COMPLETED | CANCELLED | REASSIGNED
+  preferredDate String?    // YYYY-MM-DD
+  preferredSlotStart String? // ISO
+  preferredSlotEnd String?   // ISO
+  assignedRepairmanId String?
+  assignedRepairman RepairmanProfile? @relation("AssignedRepairman", fields: [assignedRepairmanId], references: [id])
+  appointmentId String? @unique
+  appointment   Appointment? @relation("ServiceRequestAppointment", fields: [appointmentId], references: [id])
+  assignments   RepairmanAssignment[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model Notification {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  body      String
+  type      String   // info | assignment | status_update | alert
+  read      Boolean  @default(false)
+  data      String?  // JSON string payload
   createdAt DateTime @default(now())
 }
