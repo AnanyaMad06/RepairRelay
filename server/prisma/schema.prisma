@@ -1,0 +1,54 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Service {
+  id          String   @id
+  name        String
+  description String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  appointments Appointment[]
+}
+
+model ServiceArea {
+  id          String   @id
+  name        String
+  postalCodes String   // comma-separated postal codes served
+  active      Boolean  @default(true)
+}
+
+model Appointment {
+  id          String   @id
+  reference   String   @unique
+  customerName String
+  customerPhone String
+  customerEmail String?
+  address     String
+  postalCode  String
+  applianceType String
+  applianceBrand String?
+  symptoms    String
+  serviceId   String
+  service     Service @relation(fields: [serviceId], references: [id])
+  slotStart   DateTime
+  slotEnd     DateTime
+  status      String   @default("confirmed") // confirmed | cancelled | rescheduled
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Handoff {
+  id        String   @id
+  name      String?
+  phone     String?
+  email     String?
+  reason    String
+  status    String   @default("open") // open | closed
+  createdAt DateTime @default(now())
+}
