@@ -67,6 +67,10 @@ function NavLink({ to, children }: { to: string; children: React.ReactNode }) {
 export default function App() {
   const { user, logout, isLoading } = useAuth()
 
+  const defaultRoute =
+    user.role === 'ADMIN' ? '/admin' : user.role === 'REPAIRMAN' ? '/repairman' : '/customer'
+  const nav = useNavigate()
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -79,8 +83,8 @@ export default function App() {
     return (
       <Router>
         <Routes>
-          <Route path="/login" element={<Login onRegister={() => {}} />} />
-          <Route path="/register" element={<Register onLogin={() => {}} />} />
+          <Route path="/login" element={<Login onRegister={() => nav('/register')} />} />
+          <Route path="/register" element={<Register onLogin={() => nav('/login')} />} />
           <Route path="/" element={
             <Navigate to={(() => {
               const stored = localStorage.getItem('rr_user')
@@ -97,10 +101,6 @@ export default function App() {
       </Router>
     )
   }
-
-  const defaultRoute =
-    user.role === 'ADMIN' ? '/admin' : user.role === 'REPAIRMAN' ? '/repairman' : '/customer'
-  const nav = useNavigate()
 
   return (
     <Router>
