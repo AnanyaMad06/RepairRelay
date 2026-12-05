@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { ChatResponse, ConversationState } from '../types'
 import { chat, formatSlot } from '../lib/api'
-import { Phone, Bot, CheckCircle, Mic, MicOff, X, RefreshCw } from 'lucide-react'
+import { recognition, synthesis, SpeechResult } from '../lib/speech'
+import { Phone, Bot, CheckCircle, Mic, MicOff, X, RefreshCw, Volume2, VolumeOff } from 'lucide-react'
 
 interface ChatProps {
   onBack: () => void
@@ -17,78 +18,106 @@ export default function Chat({ onBack, onAdmin }: ChatProps) {
     },
   ])
   const [input, setInput] = useState('')
+  const [transcript, setTranscript] = useState('')
   const [state, setState] = useState<ConversationState | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [speechOn, setSpeechOn] = useState(false)
-  const synthRef = useRef<SpeechSynthesis | null>(null)
-  const recRef = useRef<any>(null)
+  const [listening, setListening] = useState(false)
+  const [micPermissionDenied, setMicPermissionDenied] = useState(false)
 
-  const SpeechRecognition: any =
-    (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition
-
+  // Initialize speech adapters
   useEffect(() => {
-    if (SpeechRecognition) {
-      recRef.current = new SpeechRecognition()
-      recRef.current.continuous = false
-      recRef.current.interimResults = false
-      recRef.current.lang = 'en-US'
+    recognition.onResult = (result: SpeechResult) => {
+      setTranscript(result.transcript)
+      setInput(result.transcript)
+      if (result.final) {
+        recognition.stop()
+        setListening(false)
+      }
     }
-    synthRef.current = window.speechSynthesis
+    recognition.onEnd = () => {
+      setListening(false)
+    }
+    recognition.onError = (err: string) => {
+      setListening(false)
+      if (err === 'microphone-permission') {
+        setMicPermissionDenied(true)
+        setError('Microphone access was denied. You can still type your request.')
+      } else {
+        setError('Speech recognition failed. Typing still works.')
+      }
+    }
     return () => {
-      if (recRef.current) recRef.current.abort()
-      if (synthRef.current) synthRef.current.cancel()
+      recognition.abort()
+      synthesis.cancel()
     }
   }, [])
 
-  // Speak the latest assistant message when voice is on
+  // Speak the latest assistant message when read-aloud is on
   useEffect(() => {
-    if (!speechOn || !synthRef.current) return
+    if (!speechOn || !synthesis.supported) return
     const last = messages[messages.length - 1]
-    if (last && last.role === 'assistant') {
-      const utterance = new SpeechSynthesisUtterance(last.content)
-      utterance.lang = 'en-US'
-      synthRef.current.speak(utterance)
+    if (last && last.role === 'assistant' && !synthesis.speaking) {
+      synthesis.speak(last.content)
     }
-  }, [messages, speechOn])
+  }, [messages, speechOn, synthesis.supported])
 
-  const startListening = () => {
-    if (!recRef.current) {
+  const startListening = useCallback(() => {
+    if (!recognition.supported) {
       setError('Speech recognition is not supported in this browser.')
       return
     }
-    setError(null)
-    recRef.current.start()
-    recRef.current.onresult = (event: any) => {
-      const transcript = event.results[0][0].transcript
-      setInput(transcript)
+    if (micPermissionDenied) {
+      setError('Microphone permission was previously denied. Please enable it in your browser settings, or type your request instead.')
+      return
     }
-    recRef.current.onerror = () => {
-      setError('Could not access the microphone. Typing still works.')
-    }
-  }
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const text = input.trim()
-    if (!text) return
     setError(null)
-    setLoading(true)
-    setMessages((prev) => [...prev, { role: 'user', content: text }])
+    setTranscript('')
     setInput('')
+    setListening(true)
+    recognition.start()
+  }, [recognition.supported, micPermissionDenied])
 
-    try {
-      const result: ChatResponse = await chat(text, state ?? undefined)
-      setState(result.state)
-      setMessages((prev) => [...prev, { role: 'assistant', content: result.response }])
-    } catch (err: any) {
-      setError(err.message || 'Something went wrong. Please try again.')
-      // put the user message back so they can retry
-      setMessages((prev) => [...prev, { role: 'assistant', content: "I'm sorry, I ran into an error. Please try again." }])
-    } finally {
-      setLoading(false)
-    }
+  const stopListening = useCallback(() => {
+    recognition.stop()
+    setListening(false)
+  }, [])
+
+  const handleTranscriptChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setTranscript(e.target.value)
+    setInput(e.target.value)
+    setError(null)
   }
+
+  const handleSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault()
+      const text = input.trim()
+      if (!text) return
+      if (loading) return // duplicate submission prevention
+      setError(null)
+      setLoading(true)
+      setMessages((prev) => [...prev, { role: 'user', content: text }])
+      setInput('')
+      setTranscript('')
+
+      try {
+        const result: ChatResponse = await chat(text, state ?? undefined)
+        setState(result.state)
+        setMessages((prev) => [...prev, { role: 'assistant', content: result.response }])
+      } catch (err: any) {
+        setError(err.message || 'Something went wrong. Please try again.')
+        setMessages((prev) => [
+          ...prev,
+          { role: 'assistant', content: "I'm sorry, I ran into an error. Please try again." },
+        ])
+      } finally {
+        setLoading(false)
+      }
+    },
+    [input, state, loading]
+  )
 
   const bookingData = state?.data
   const isDone = view === 'done' || (state?.stage === 'done' && bookingData?.reference)
@@ -186,25 +215,42 @@ export default function Chat({ onBack, onAdmin }: ChatProps) {
         <div className="ml-auto flex items-center gap-3">
           <button
             onClick={startListening}
-            disabled={!SpeechRecognition}
+            onDoubleClick={stopListening}
+            disabled={!recognition.supported || loading}
             className={`p-2 rounded-lg border transition-colors ${
-              speechOn
-                ? 'bg-red-50 border-red-200 text-red-600'
-                : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
+              listening
+                ? 'bg-red-50 border-red-200 text-red-600 animate-pulse'
+                : micPermissionDenied
+                  ? 'bg-red-50 border-red-200 text-red-600'
+                  : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
             }`}
-            title={speechOn ? 'Dictation on — click to stop' : 'Click to speak'}
+            title={
+              listening
+                ? 'Listening… double-click to stop'
+                : micPermissionDenied
+                  ? 'Microphone denied'
+                  : 'Click to speak'
+            }
           >
-            {speechOn ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+            {listening ? (
+              <MicOff className="w-5 h-5" />
+            ) : micPermissionDenied ? (
+              <MicOff className="w-5 h-5" />
+            ) : (
+              <Mic className="w-5 h-5" />
+            )}
           </button>
-          <button
-            onClick={() => setSpeechOn((s) => !s)}
-            className={`p-2 rounded-lg border bg-white border-slate-300 text-slate-600 hover:bg-slate-50 transition-colors ${
-              speechOn ? 'border-brand-500 text-brand-600' : ''
-            }`}
-            title="Read aloud responses"
-          >
-            <Phone className="w-4 h-4" />
-          </button>
+          {recognition.supported && !micPermissionDenied && (
+            <button
+              onClick={() => setSpeechOn((s) => !s)}
+              className={`p-2 rounded-lg border bg-white border-slate-300 text-slate-600 hover:bg-slate-50 transition-colors ${
+                speechOn ? 'border-brand-500 text-brand-600' : ''
+              }`}
+              title={speechOn ? 'Read aloud on — click to stop' : 'Read aloud responses'}
+            >
+              {speechOn ? <Volume2 className="w-4 h-4" /> : <VolumeOff className="w-4 h-4" />}
+            </button>
+          )}
         </div>
       </div>
 
@@ -241,13 +287,44 @@ export default function Chat({ onBack, onAdmin }: ChatProps) {
             </div>
           </div>
         )}
+        {micPermissionDenied && !error && (
+          <div className="flex justify-start">
+            <div className="bg-amber-50 border border-amber-200 text-amber-700 px-4 py-3 rounded-xl text-sm">
+              Microphone access is not available. You can still type your request below.
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="border-t border-slate-200 bg-white p-4">
-        <form onSubmit={handleSubmit} className="flex gap-2">
+        {/* Editable transcript / input */}
+        <div className="flex gap-2 mb-2">
           <input
             className="input-field flex-1"
             placeholder="Describe the problem (or type 'human' to request a person)..."
+            value={transcript}
+            onChange={handleTranscriptChange}
+            disabled={loading || listening}
+            onBlur={(e) => {
+              // Keep input in sync with transcript on blur
+              setInput(e.target.value)
+            }}
+          />
+          {listening && (
+            <button
+              onClick={stopListening}
+              className="p-2 rounded-lg border bg-red-50 border-red-200 text-red-600 hover:bg-red-100"
+              title="Stop listening"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex gap-2">
+          <input
+            className="input-field flex-1"
+            placeholder="Refine your message…"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={loading}
@@ -257,9 +334,12 @@ export default function Chat({ onBack, onAdmin }: ChatProps) {
             disabled={loading || !input.trim()}
             className="btn-primary disabled:opacity-50 disabled:pointer-events-none"
           >
-            Send
+            {loading ? 'Sending…' : 'Send'}
           </button>
         </form>
+        <p className="text-xs text-slate-500 mt-1">
+          Speak → review/edit transcript → send. Typing always works as a fallback.
+        </p>
       </div>
     </div>
   )

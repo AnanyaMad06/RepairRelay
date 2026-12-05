@@ -10,6 +10,7 @@ import servicesRouter from './routes/services'
 import coverageRouter from './routes/coverage'
 import appointmentsRouter from './routes/appointments'
 import handoffsRouter from './routes/handoffs'
+import serviceRequestsRouter from './routes/service-requests'
 import chatRouter from './routes/chat'
 import authRouter from './routes/auth'
 
@@ -26,6 +27,7 @@ app.use('/api', appointmentsRouter)
 app.use('/api', handoffsRouter)
 app.use('/api', chatRouter)
 app.use('/api', authRouter)
+app.use('/api', serviceRequestsRouter)
 
 app.use(notFound)
 app.use(errorHandler)

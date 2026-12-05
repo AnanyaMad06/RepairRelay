@@ -1,69 +1,153 @@
-import { useState } from 'react'
-import { ArrowRight, Phone, ShieldCheck } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import {
+  BrowserRouter as Router,
+  Routes,
+  Route,
+  Navigate,
+  useNavigate,
+  useLocation,
+} from 'react-router-dom'
+import { useAuth } from './contexts/AuthContext'
+import { Phone as PhoneIcon } from 'lucide-react'
+
 import Chat from './components/Chat'
-import Admin from './components/Admin'
+import CustomerDashboard from './components/CustomerDashboard'
+import RepairmanDashboard from './components/RepairmanDashboard'
+import AdminDashboard from './components/AdminDashboard'
+import Login from './components/Login'
+import Register from './components/Register'
+
+// Role-gate wrapper
+function RoleGate({ children, allowedRoles }: { children: JSX.Element; allowedRoles: string[] }) {
+  const { user, isLoading } = useAuth()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (!isLoading && user && !allowedRoles.includes(user.role)) {
+      navigate('/unauthorized')
+    }
+  }, [user, isLoading, allowedRoles, navigate])
+
+  if (isLoading) return null
+  if (!user) return <Navigate to="/login" replace />
+  return <>{children}</>
+}
+
+function CustomerRoute({ children }: { children: JSX.Element }) {
+  return <RoleGate allowedRoles={['CUSTOMER']}>{children}</RoleGate>
+}
+
+function RepairmanRoute({ children }: { children: JSX.Element }) {
+  return <RoleGate allowedRoles={['REPAIRMAN']}>{children}</RoleGate>
+}
+
+function AdminRoute({ children }: { children: JSX.Element }) {
+  return <RoleGate allowedRoles={['ADMIN']}>{children}</RoleGate>
+}
+
+// Simple link component
+function NavLink({ to, children }: { to: string; children: React.ReactNode }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const active = location.pathname === to || location.pathname.startsWith(to + '/')
+  return (
+    <button
+      onClick={() => navigate(to)}
+      className={`text-sm font-medium px-3 py-1.5 rounded-md transition-colors ${
+        active
+          ? 'bg-brand-50 text-brand-700'
+          : 'text-slate-600 hover:bg-slate-100'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
 
 export default function App() {
-  const [view, setView] = useState<'landing' | 'conversation' | 'admin'>('landing')
+  const { user, logout, isLoading } = useAuth()
 
-  if (view === 'landing') {
+  if (isLoading) {
     return (
-      <div className="min-h-screen flex flex-col">
-        <nav className="border-b border-slate-200 bg-white">
-          <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Phone className="w-5 h-5 text-brand-600" />
-              <span className="font-bold text-xl tracking-tight text-slate-900">RepairRelay</span>
-            </div>
-            <button onClick={() => setView('admin')} className="text-sm font-medium text-slate-600 hover:text-brand-600">
-              Admin dashboard
-            </button>
-          </div>
-        </nav>
-
-        <div className="flex-1 flex flex-col items-center justify-center px-4">
-          <div className="text-center max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 text-brand-700 text-sm font-medium mb-6">
-              <ShieldCheck className="w-4 h-4" /> Symptom-aware booking
-            </div>
-            <h1 className="text-4xl md:text-5xl font-bold text-slate-900 tracking-tight mb-4">
-              Appliance repair, <br />
-              <span className="text-brand-600">conversation first.</span>
-            </h1>
-            <p className="text-lg text-slate-600 mb-8 leading-relaxed">
-              Describe what's wrong with your appliance in plain words. We'll ask the right follow-up
-              questions, confirm your service area, show you real available slots, and book the visit —
-              all through a genuine backend booking flow.
-            </p>
-            <button
-              onClick={() => setView('conversation')}
-              className="btn-primary text-base px-6 py-3"
-            >
-              Start a repair conversation <ArrowRight className="w-4 h-4 ml-2" />
-            </button>
-
-            <div className="mt-12 grid md:grid-cols-3 gap-6">
-              {[['Describe symptoms', 'We understand appliance repair terms and ask one clarifying question at a time.'], ['Real availability', 'Slots are checked server-side — no double bookings.'], ['Confirmed booking', 'You get a reference only after the appointment is persisted.']].map(([title, desc]) => (
-                <div key={title} className="p-4 rounded-lg border border-slate-200 bg-white">
-                  <h3 className="font-semibold text-slate-900 mb-1">{title}</h3>
-                  <p className="text-sm text-slate-500">{desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div>
       </div>
     )
   }
 
-  if (view === 'conversation') {
+  if (!user) {
     return (
-      <Chat
-        onBack={() => setView('landing')}
-        onAdmin={() => setView('admin')}
-      />
+      <Router>
+        <Routes>
+          <Route path="/login" element={<Login onRegister={() => {}} />} />
+          <Route path="/register" element={<Register onLogin={() => {}} />} />
+          <Route
+            path="/"
+            element={
+              <Navigate to={localStorage.getItem('rr_user') ? '/' : '/login'} replace />
+            }
+          />
+        </Routes>
+      </Router>
     )
   }
 
-  return <Admin onBack={() => setView('landing')} />
+  const defaultRoute =
+    user.role === 'ADMIN' ? '/admin' : user.role === 'REPAIRMAN' ? '/repairman' : '/customer'
+  const nav = useNavigate()
+
+  return (
+    <Router>
+      <nav className="border-b border-slate-200 bg-white sticky top-0 z-10">
+        <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <PhoneIcon className="w-5 h-5 text-brand-600" />
+            <span className="font-bold text-xl tracking-tight text-slate-900">RepairRelay</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <NavLink to="/customer">Customer</NavLink>
+            <NavLink to="/repairman">Repairman</NavLink>
+            <NavLink to="/admin">Admin</NavLink>
+            <span className="text-xs font-medium text-slate-400">{user.role}</span>
+            <button
+              onClick={logout}
+              className="text-sm text-red-600 hover:text-red-800 underline"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <div className="p-4">
+        <Routes>
+          <Route
+            path="/customer"
+            element={<CustomerRoute><CustomerDashboard /></CustomerRoute>}
+          />
+          <Route
+            path="/repairman"
+            element={<RepairmanRoute><RepairmanDashboard /></RepairmanRoute>}
+          />
+          <Route
+            path="/admin"
+            element={<AdminRoute><AdminDashboard /></AdminRoute>}
+          />
+          <Route path="/" element={<Navigate to={defaultRoute} replace />} />
+          <Route path="/unauthorized" element={
+            <div className="card p-8 text-center">
+              <h2 className="text-lg font-bold text-slate-900">Not authorized</h2>
+              <p className="text-slate-600">Your role does not have access to this page.</p>
+              <button
+                onClick={() => nav(defaultRoute)}
+                className="btn-primary mt-4"
+              >
+                Go to dashboard
+              </button>
+            </div>
+          } />
+        </Routes>
+      </div>
+    </Router>
+  )
 }

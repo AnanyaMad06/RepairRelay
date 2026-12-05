@@ -2,23 +2,24 @@
 
 | Component | Status | Notes |
 |---|---|---|
-| Frontend | Complete | Vite + React + TS + Tailwind; landing, conversation UI, booking confirmation, admin dashboard; builds cleanly |
-| Backend | Complete | Express + TS + Prisma + SQLite; all /api routes verified; tsc --noEmit clean |
-| Database | Complete | Prisma schema + migrations + deterministic seed (5 appts); SQLite file: server/prisma/dev.db |
-| AI conversation | Complete | Deterministic engine wired to /api/chat; word-boundary appliance matching; full E2E verified |
-| Voice | Not started | Web Speech API toggles wired in Chat.tsx (read-aloud + mic), not enabled |
-| Booking workflow | Complete | E2E verified: symptom→clarify→details→coverage→slots→book→reference→persisted→admin; conflict 409; cancel/reschedule |
-| Admin dashboard | Complete | Live appointment list + cancel |
-| Tests | Complete | Manual E2E passed; tsc + vite build pass; no automated suite yet |
+| Frontend | Complete | Vite + React + TS + Tailwind; login/register + role dashboards (customer/repairman/admin), conversation UI with voice |
+| Backend | Complete | Express + TS + Prisma + SQLite; auth (register/login/me, JWT), service requests, dispatch/matching, assignments, notifications |
+| Database | Complete | Prisma schema + migrations: User, CustomerProfile, RepairmanProfile, ServiceRequest, RepairmanAssignment, Notification (preserved existing data) |
+| AI conversation | Complete | Deterministic engine wired to /api/chat |
+| Voice | Improved | Speech adapter (recognition + synthesis), transcript preview/editable, mic permission handling, listening state, read-aloud |
+| Booking workflow | Complete | Verified E2E: clarify→details→coverage→slots→book→reference→persisted |
+| Admin dashboard | Complete | Live appointment list + cancel + manual repairman assignment |
+| Repairman allocation | Complete | Deterministic specialty/locality/availability matching, offer→accept/reject, next-candidate fallback, conflict prevention |
+| Auth & roles | Complete | JWT auth, bcrypt password hashing, role-based access control on backend endpoints |
+| Tests | In progress | Manual E2E passed; tsc + vite build pass; no automated suite yet |
 | Deployment | Not started | |
 
-Last successfully completed checkpoint: 1a6fec9 (pushed to origin/main)
-Current task: Final handoff — all P0/P1 core features complete and verified
-Immediate next action: None — core MVP complete; optional polish (voice, tests, deploy) remains
+Last successfully completed checkpoint: voice integration improvements + role dashboards (committing now)
+Current task: Commit phase-2 features (auth, roles, service requests, dispatch, dashboards, voice) and push
+Immediate next action: git commit + push; then final validation
 Known failures: none
 Last verified working commands:
   cd server && npx tsx src/index.ts        # :4000 (health ok)
   cd client && npm run dev                 # :5173
   cd client && npx vite build              # builds cleanly
-  cd server && npx tsc --noEmit            # clean
-Application currently runs: yes (server :4000, client :5173, clean seed loaded)
+Application currently runs: yes (server :4000, client :5173)

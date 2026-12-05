@@ -100,6 +100,15 @@ export async function getUserByEmail(email: string) {
   return prisma.user.findUnique({ where: { email } })
 }
 
+/**
+ * Strip sensitive fields from a user object before sending to client.
+ */
+export function sanitizeUser(u: any): any {
+  if (!u) return u
+  const { passwordHash, ...rest } = u
+  return rest
+}
+
 declare global {
   namespace Express {
     interface Request {
