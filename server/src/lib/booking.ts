@@ -57,7 +57,8 @@ export async function getAvailableSlots(serviceId: string, date: string) {
   const service = await prisma.service.findUnique({ where: { id: serviceId } })
   if (!service || !service.active) return []
 
-  const dayStart = new Date(Date.UTC(...date.split('-').map(Number), 0, 0, 0))
+  const [y, m, d] = date.split('-').map(Number)
+  const dayStart = new Date(Date.UTC(y, m - 1, d, 0, 0, 0))
   const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000)
 
   const booked = await prisma.appointment.findMany({

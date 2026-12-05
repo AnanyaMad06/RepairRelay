@@ -41,7 +41,7 @@ router.post('/chat', async (req, res) => {
     if (!result.action) break
 
     if (result.action === 'checkCoverage') {
-      const pc = state.data.postalCode
+      const pc = state.data.postalCode!
       const { covered, area } = await validateCoverage(pc)
       ctx.covered = covered
       ctx.area = area?.name || null
@@ -71,9 +71,16 @@ router.post('/chat', async (req, res) => {
         })
         state.data.reference = appt.reference
         state.data.selectedSlot = {
-          start: appt.slotStart,
-          end: appt.slotEnd,
-          label: appt.label || '',
+          serviceId: state.data.serviceId!,
+          start: appt.slotStart.toISOString(),
+          end: appt.slotEnd.toISOString(),
+          label: appt.slotStart.toLocaleString(undefined, {
+            weekday: 'short',
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+          }),
         }
         // Booking persisted successfully — only now mark the conversation done.
         state.stage = 'done'
@@ -87,6 +94,7 @@ router.post('/chat', async (req, res) => {
     } else if (result.action === 'handoff') {
       const handoff = await prisma.handoff.create({
         data: {
+          id: crypto.randomUUID(),
           name: state.data.customerName || null,
           phone: state.data.customerPhone || null,
           reason: state.data.symptoms || 'Customer requested human assistance',

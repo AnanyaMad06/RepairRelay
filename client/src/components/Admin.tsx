@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Appointment } from '../types'
 import { getAppointments, cancelAppointment, formatSlot } from '../lib/api'
-import { Trash2, RefreshCw, Clock, User, Building2 } from 'lucide-react'
+import { RefreshCw, Clock, Building2 } from 'lucide-react'
 
 export default function Admin({ onBack }: { onBack: () => void }) {
   const [appointments, setAppointments] = useState<Appointment[]>([])

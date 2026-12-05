@@ -18,6 +18,7 @@ router.post('/handoffs', async (req, res) => {
   }
   const handoff = await prisma.handoff.create({
     data: {
+      id: crypto.randomUUID(),
       name: parse.data.name || null,
       phone: parse.data.phone || null,
       email: parse.data.email || null,

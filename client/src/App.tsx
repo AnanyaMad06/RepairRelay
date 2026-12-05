@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, Building2, Phone, Wrench, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Phone, ShieldCheck } from 'lucide-react'
 import Chat from './components/Chat'
 import Admin from './components/Admin'
 
@@ -57,7 +57,12 @@ export default function App() {
   }
 
   if (view === 'conversation') {
-    return <Chat onBack={() => setView('landing')} />
+    return (
+      <Chat
+        onBack={() => setView('landing')}
+        onAdmin={() => setView('admin')}
+      />
+    )
   }
 
   return <Admin onBack={() => setView('landing')} />

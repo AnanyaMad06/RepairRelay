@@ -50,7 +50,7 @@ export class OpenAILikeAdapter implements LLMAdapter {
       throw new Error(`LLM request failed (${res.status}): ${text}`)
     }
 
-    const data = await res.json()
+    const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> }
     return data.choices?.[0]?.message?.content || ''
   }
 }

@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { ChatResponse, ConversationState } from '../types'
-import { chat, getServices, formatSlot } from '../lib/api'
-import { MessageCircle, Phone, Bot, CheckCircle, AlertTriangle, Mic, MicOff, X, RefreshCw } from 'lucide-react'
+import { chat, formatSlot } from '../lib/api'
+import { Phone, Bot, CheckCircle, Mic, MicOff, X, RefreshCw } from 'lucide-react'
 
 interface ChatProps {
   onBack: () => void
@@ -22,10 +22,10 @@ export default function Chat({ onBack, onAdmin }: ChatProps) {
   const [error, setError] = useState<string | null>(null)
   const [speechOn, setSpeechOn] = useState(false)
   const synthRef = useRef<SpeechSynthesis | null>(null)
-  const recRef = useRef<SpeechRecognition | null>(null)
+  const recRef = useRef<any>(null)
 
-  const SpeechRecognition =
-    window.webkitSpeechRecognition || window.SpeechRecognition
+  const SpeechRecognition: any =
+    (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition
 
   useEffect(() => {
     if (SpeechRecognition) {

@@ -49,7 +49,8 @@ router.get('/appointments/availability', async (req, res) => {
     return res.status(404).json({ error: 'Service not found' })
   }
 
-  const dayStart = new Date(Date.UTC(...date.split('-').map(Number), 0, 0, 0))
+  const [y, m, d] = date.split('-').map(Number)
+  const dayStart = new Date(Date.UTC(y, m - 1, d, 0, 0, 0))
   const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000)
 
   const booked = await prisma.appointment.findMany({
@@ -183,8 +184,8 @@ router.patch('/appointments/:id', async (req, res) => {
     if (conflict) {
       return res.status(409).json({ error: 'This time slot is already booked.' })
     }
-    updates.slotStart = start
-    updates.slotEnd = end
+    updates.slotStart = start.toISOString()
+    updates.slotEnd = end.toISOString()
   }
 
   const appointment = await prisma.appointment.update({

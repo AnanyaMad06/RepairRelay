@@ -50,6 +50,7 @@ export interface ConversationState {
   data: BookingData
   lastClarifyingQuestion?: string
   awaitingClarification?: boolean
+  context?: any
 }
 
 export interface EngineResult {
@@ -59,7 +60,7 @@ export interface EngineResult {
   context?: { services?: any[]; areas?: any[]; slots?: Slot[]; booking?: any }
 }
 
-const APPLIANCES: Array<{ id: string; name: string; keywords: string[]; serviceName: string }> = [
+const APPLIANCES: Array<{ id: string; name: string; keywords: string[]; serviceId: string; serviceName?: string }> = [
   { id: 'washing_machine', name: 'Washing Machine', keywords: ['washing machine', 'washer', 'laundry'], serviceId: 'svc_1', serviceName: 'Washing Machine Repair' },
   { id: 'refrigerator', name: 'Refrigerator', keywords: ['refrigerator', 'fridge', 'freezer'], serviceId: 'svc_2', serviceName: 'Refrigerator Repair' },
   { id: 'dishwasher', name: 'Dishwasher', keywords: ['dishwasher', 'dish washer'], serviceId: 'svc_3', serviceName: 'Dishwasher Repair' },
@@ -72,7 +73,7 @@ const BRANDS = ['samsung', 'lg', 'whirlpool', 'maytag', 'ge', 'ge profile', 'kit
 function matchAppliance(text: string): string | null {
   const t = text.toLowerCase()
   for (const a of APPLIANCES) {
-    if (a.keywords.some((k) => t.includes(k))) return a.id
+    if (a.keywords.some((k) => new RegExp('\\b' + k + '\\b', 'gi').test(t))) return a.id
   }
   return null
 }
@@ -376,7 +377,7 @@ function applianceName(id?: string): string {
   return a ? a.name : id
 }
 
-function clarifyingQuestion(applianceId?: string, symptoms: string): string {
+function clarifyingQuestion(applianceId?: string, symptoms: string = ''): string {
   const s = symptoms.toLowerCase()
   if (applianceId === 'washing_machine') {
     if (s.includes('bang') || s.includes('noise') || s.includes('spin')) {
